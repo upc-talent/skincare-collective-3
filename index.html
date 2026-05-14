@@ -137,27 +137,33 @@
             font-size: 2rem;
             font-weight: 800;
             color: rgba(255, 255, 255, 0.4);
+            box-sizing: border-box;
+            height: 0;
+            overflow: hidden;
+            animation: fillUp 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        @keyframes fillUp {
+            to {
+                height: var(--target-height);
+            }
         }
 
         .rank-1 .block {
-            height: 140px;
             background: linear-gradient(to bottom, #4fc3f7, var(--sky-blue));
             color: white;
         }
 
         .rank-2 .block {
-            height: 100px;
             background: var(--mint);
             color: var(--navy);
         }
 
         .rank-3 .block {
-            height: 70px;
             background: #205681;
         }
 
         .rank-4 .block {
-            height: 50px;
             background: #1a3a52;
         }
 
@@ -253,28 +259,46 @@
             const podiumContainer = document.getElementById('podium');
             const listContainer = document.getElementById('others');
 
+            // Calculate ranks properly handling ties
+            let currentRank = 1;
+            teams.forEach((team, index) => {
+                if (index > 0 && team.score < teams[index - 1].score) {
+                    currentRank = index + 1;
+                }
+                team.rank = currentRank;
+            });
+
             const top4 = teams.slice(0, 4);
             const others = teams.slice(4);
 
             // UI Order: 2nd Place, 1st Place, 3rd Place, 4th Place
             const uiOrder = [top4[1], top4[0], top4[2], top4[3]];
-            const config = [
-                { class: 'rank-2', num: 2 },
-                { class: 'rank-1', num: 1 },
-                { class: 'rank-3', num: 3 },
-                { class: 'rank-4', num: 4 }
-            ];
 
             podiumContainer.innerHTML = '';
-            uiOrder.forEach((team, i) => {
+            uiOrder.forEach((team) => {
                 if (!team) return;
                 const initials = team.name.substring(0, 2).toUpperCase();
+
+                // Assign height based on rank to keep distinct podium steps
+                // Adding 15px to compensate for box-sizing: border-box padding-top
+                const heightMap = {
+                    1: 155,
+                    2: 115,
+                    3: 85,
+                    4: 65
+                };
+                // Fallback height for ranks > 4 in case of massive ties in top 4
+                const dynamicHeight = heightMap[team.rank] || 40;
+
+                // Assign class based on computed rank so tied teams get identical styles
+                const rankClass = `rank-${Math.min(team.rank, 4)}`;
+
                 podiumContainer.innerHTML += `
-                <div class="podium-column ${config[i].class}">
+                <div class="podium-column ${rankClass}">
                     <div class="avatar">${initials}</div>
                     <div class="team-name">${team.name}</div>
                     <div class="score-pill">${team.score.toLocaleString()}</div>
-                    <div class="block">${config[i].num}</div>
+                    <div class="block" style="--target-height: ${dynamicHeight}px">${team.rank}</div>
                 </div>`;
             });
 
@@ -282,7 +306,7 @@
             others.forEach((team, i) => {
                 listContainer.innerHTML += `
                 <div class="list-item">
-                    <span><span class="rank-num">#${i + 5}</span>${team.name}</span>
+                    <span><span class="rank-num">#${team.rank}</span>${team.name}</span>
                     <span style="font-weight:bold; color:var(--sky-blue)">${team.score.toLocaleString()}</span>
                 </div>`;
             });
